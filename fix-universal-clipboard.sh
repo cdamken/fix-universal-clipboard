@@ -35,7 +35,7 @@
 
 set -euo pipefail
 
-VERSION="1.3.0"
+VERSION="1.4.0"
 DAEMONS=(pboard useractivityd sharingd)
 HANDOFF_DOMAIN="com.apple.coreservices.useractivityd"
 
@@ -325,15 +325,24 @@ cat <<'EOF'
   eventually releases the blob and writes a fresh one. Re-run --check and see
   whether the remote timestamp moved.
 
-  If it will not budge, delete the blob directly:
+  If it will not budge, clear the preferences that point at the stale blob.
+  This is reported working on macOS Tahoe, where the problem is common:
 
-    rm -f "$(defaults read com.apple.coreservices.useractivityd \
-      kRemotePasteboardBlobName)" && killall useractivityd
+    defaults delete com.apple.coreservices.useractivityd
+    killall useractivityd pboard sharingd
 
-  That path sits in a protected group container, so it fails with "Operation
-  not permitted" unless the terminal running it holds Full Disk Access. Grant
-  it in System Settings > Privacy & Security > Full Disk Access, quit the
-  terminal completely, reopen it, and run the command again.
+  That drops the blob paths so useractivityd starts over. It does not touch
+  Handoff itself, which lives in the ByHost preferences and is left alone.
+
+  Deleting the blob file directly also works in principle, but it sits in a
+  protected group container and fails with "Operation not permitted" unless
+  the terminal holds Full Disk Access, so the preferences route is easier.
+
+  One thing worth checking afterwards: copy something on this Mac and re-run
+  --check. If no local blob gets registered either, useractivityd is not
+  publishing in either direction, which means it sees no device to share with.
+  That is a discovery problem between the two devices, not a clipboard one,
+  and no amount of work on the Mac will fix it.
 
   Still not working? The iPhone side needs attention:
   - Settings > General > AirPlay & Continuity > Handoff: turn it off and on.
